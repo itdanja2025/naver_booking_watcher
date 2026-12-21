@@ -2,7 +2,7 @@ name: Naver Booking Watcher
 
 on:
   schedule:
-    # 5분마다 실행 (UTC 기준, 스크립트 내부에서 KST 기준으로 당일 ~ +25 계산)
+    # GitHub Actions 무료 스케줄 최소 주기는 5분입니다 (감시 날짜: 2026-12-22 ~ 2026-12-25)
     - cron: '*/5 * * * *'
   workflow_dispatch:
     inputs:

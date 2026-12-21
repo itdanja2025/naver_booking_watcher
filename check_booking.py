@@ -2,7 +2,7 @@
 """
 네이버 예약 취소표/오픈 알림 스크립트 (표준 라이브러리만 사용)
 - 대상: 치이카와샵 아이파크몰 용산점 (또는 config/env로 변경 가능)
-- 범위: 당일 ~ 당일+25일 (KST 기준)
+- 범위: 2026-12-22 ~ 2026-12-25 (KST 기준, config/env로 변경 가능)
 - 알림: ntfy (무료, iOS 앱 지원) / 선택적으로 Telegram Bot 지원
 """
 
@@ -30,6 +30,8 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "item_name": "치이카와샵 용산점",
     "days_start": 0,
     "days_end": 25,
+    "start_date": "2026-12-22",
+    "end_date": "2026-12-25",
     "ntfy_server": "https://ntfy.sh",
     "ntfy_topic": "",
     "telegram_bot_token": "",
@@ -61,6 +63,8 @@ def load_config() -> dict[str, Any]:
         "NAVER_ITEM_NAME": ("item_name", str),
         "DAYS_START": ("days_start", int),
         "DAYS_END": ("days_end", int),
+        "START_DATE": ("start_date", str),
+        "END_DATE": ("end_date", str),
         "NTFY_SERVER": ("ntfy_server", str),
         "NTFY_TOPIC": ("ntfy_topic", str),
         "TELEGRAM_BOT_TOKEN": ("telegram_bot_token", str),
@@ -91,6 +95,17 @@ def fetch_json(url: str, referer: str, timeout: int = 15) -> Any:
         return json.loads(resp.read().decode("utf-8"))
 
 
+def resolve_date_range(cfg: dict[str, Any], now_kst: datetime):
+    s_raw = str(cfg.get("start_date") or "").strip()
+    e_raw = str(cfg.get("end_date") or "").strip()
+    if s_raw and e_raw:
+        return datetime.fromisoformat(s_raw).date(), datetime.fromisoformat(e_raw).date()
+    return (
+        (now_kst + timedelta(days=int(cfg["days_start"]))).date(),
+        (now_kst + timedelta(days=int(cfg["days_end"]))).date(),
+    )
+
+
 def check_availability(cfg: dict[str, Any]) -> tuple[dict[str, dict[str, Any]], list[dict[str, Any]]]:
     """
     Returns:
@@ -98,8 +113,7 @@ def check_availability(cfg: dict[str, Any]) -> tuple[dict[str, dict[str, Any]], 
       - available_slots: [{"date": ..., "time": ..., "remaining": int, "stock": int, "url": ...}, ...]
     """
     now_kst = datetime.now(KST)
-    start_date = (now_kst + timedelta(days=int(cfg["days_start"]))).date()
-    end_date = (now_kst + timedelta(days=int(cfg["days_end"]))).date()
+    start_date, end_date = resolve_date_range(cfg, now_kst)
 
     referer = f"https://booking.naver.com/booking/{cfg['business_type_id']}/bizes/{cfg['business_id']}/items/{cfg['biz_item_id']}"
     daily_url = (
@@ -329,7 +343,8 @@ def main() -> int:
         )
         return 0 if sent > 0 else 1
 
-    print(f"[{now_str}] '{cfg['item_name']}' 예약 현황 확인 중 (+{cfg['days_start']}일 ~ +{cfg['days_end']}일)")
+    start_d, end_d = resolve_date_range(cfg, datetime.now(KST))
+    print(f"[{now_str}] '{cfg['item_name']}' 예약 현황 확인 중 ({start_d.isoformat()} ~ {end_d.isoformat()})")
     try:
         daily_summary, available_slots = check_availability(cfg)
     except urllib.error.HTTPError as e:
@@ -368,7 +383,7 @@ def main() -> int:
     else:
         print("현재 예약 가능한 날짜가 없습니다.")
 
-    if not args.dry_run:
+    if not args.dry_run and current_map != prev_slots:
         save_state(available_slots)
 
     return 0

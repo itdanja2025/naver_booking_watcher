@@ -5,6 +5,8 @@
   "item_name": "치이카와샵 용산점",
   "days_start": 0,
   "days_end": 25,
+  "start_date": "2026-12-22",
+  "end_date": "2026-12-25",
   "ntfy_server": "https://ntfy.sh",
   "ntfy_topic": "여기에_나만의_비밀_토픽명_입력",
   "telegram_bot_token": "",
