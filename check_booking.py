@@ -2,7 +2,7 @@
 """
 네이버 예약 취소표/오픈 알림 스크립트 (표준 라이브러리만 사용)
 - 대상: 치이카와샵 아이파크몰 용산점 (또는 config/env로 변경 가능)
-- 범위: 당일 제외, 당일+1일 ~ 당일+25일 (KST 기준)
+- 범위: 당일 ~ 당일+25일 (KST 기준)
 - 알림: ntfy (무료, iOS 앱 지원) / 선택적으로 Telegram Bot 지원
 """
 
@@ -28,7 +28,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "business_id": "1595334",
     "biz_item_id": "8311623",
     "item_name": "치이카와샵 용산점",
-    "days_start": 1,
+    "days_start": 0,
     "days_end": 25,
     "ntfy_server": "https://ntfy.sh",
     "ntfy_topic": "",
@@ -151,11 +151,22 @@ def check_availability(cfg: dict[str, Any]) -> tuple[dict[str, dict[str, Any]], 
         hourly_data = fetch_json(hourly_url, referer=referer)
         date_url = build_booking_url(cfg, d_str)
 
-        found_hourly = False
-        if isinstance(hourly_data, list):
+        has_future_slot = False
+        day_remaining_future = 0
+        if isinstance(hourly_data, list) and len(hourly_data) > 0:
             for slot in hourly_data:
                 if not slot.get("isUnitBusinessDay") or not slot.get("isUnitSaleDay"):
                     continue
+                unit_start_iso = slot.get("unitStartDateTime")
+                if unit_start_iso:
+                    try:
+                        slot_dt = datetime.fromisoformat(str(unit_start_iso))
+                        if slot_dt.tzinfo is None:
+                            slot_dt = slot_dt.replace(tzinfo=KST)
+                        if slot_dt <= now_kst:
+                            continue
+                    except ValueError:
+                        pass
                 u_stock = int(slot.get("unitStock") or 0)
                 u_booked = int(slot.get("unitBookingCount") or 0)
                 u_occ = int(slot.get("unitOccupiedBookingCount") or 0)
@@ -172,10 +183,15 @@ def check_availability(cfg: dict[str, Any]) -> tuple[dict[str, dict[str, Any]], 
                             "url": date_url,
                         }
                     )
-                    found_hourly = True
+                    has_future_slot = True
+                    day_remaining_future += u_rem
 
-        if not found_hourly:
-            # 시간대 데이터가 없거나 일자 단위 예약인 경우 폴백
+            if has_future_slot:
+                daily_summary[d_str] = {"status": "예약가능", "remaining": day_remaining_future, "stock": stock}
+            else:
+                daily_summary[d_str] = {"status": "마감/지남" if cursor == now_kst.date() else "매진", "remaining": 0, "stock": stock}
+        else:
+            # 시간대 데이터가 없는 일자 단위 예약인 경우 폴백
             available_slots.append(
                 {
                     "date": d_str,
@@ -185,6 +201,7 @@ def check_availability(cfg: dict[str, Any]) -> tuple[dict[str, dict[str, Any]], 
                     "url": date_url,
                 }
             )
+            daily_summary[d_str] = {"status": "예약가능", "remaining": remaining, "stock": stock}
 
         cursor += timedelta(days=1)
 

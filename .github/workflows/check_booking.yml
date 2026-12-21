@@ -2,7 +2,7 @@ name: Naver Booking Watcher
 
 on:
   schedule:
-    # 5분마다 실행 (UTC 기준, 스크립트 내부에서 KST 기준으로 당일+1 ~ +25 계산)
+    # 5분마다 실행 (UTC 기준, 스크립트 내부에서 KST 기준으로 당일 ~ +25 계산)
     - cron: '*/5 * * * *'
   workflow_dispatch:
 
