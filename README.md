@@ -38,11 +38,10 @@ Unregister-ScheduledTask -TaskName 'NaverBookingWatcher' -Confirm:$false
 ```
 
 ### 방법 B. GitHub Actions (완전 무료 클라우드 — PC 꺼져도 24시간 작동)
-1. GitHub에 **Private 저장소** 생성 후 이 폴더 파일 업로드
-2. `github_actions_workflow.yml`을 저장소의 `.github/workflows/check_booking.yml` 위치로 복사
-3. GitHub 저장소 **Settings → Secrets and variables → Actions → New repository secret**에서:
+1. `.github/workflows/check_booking.yml` 워크플로우가 이미 포함되어 있습니다.
+2. GitHub 저장소 **Settings → Secrets and variables → Actions → New repository secret**에서:
    - `NTFY_TOPIC`: 아이폰에 등록한 비밀 토픽명 추가
-4. `Actions` 탭에서 워크플로우 활성화 (수동 `Run workflow`로 1회 테스트 가능)
+3. `Actions` 탭에서 워크플로우 활성화 (수동 `Run workflow`로 1회 테스트 가능)
 
 ---
 
