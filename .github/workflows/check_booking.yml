@@ -5,6 +5,12 @@ on:
     # 5분마다 실행 (UTC 기준, 스크립트 내부에서 KST 기준으로 당일 ~ +25 계산)
     - cron: '*/5 * * * *'
   workflow_dispatch:
+    inputs:
+      test_notify:
+        description: '아이폰 테스트 알림 보내기 (연동 확인용)'
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -27,7 +33,12 @@ jobs:
           NTFY_SERVER: https://ntfy.sh
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-        run: python check_booking.py
+        run: |
+          if [ "${{ inputs.test_notify }}" = "true" ]; then
+            python check_booking.py --test-notify
+          else
+            python check_booking.py --verbose
+          fi
 
       - name: Persist deduplication state
         run: |
